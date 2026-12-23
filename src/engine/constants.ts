@@ -1,0 +1,11 @@
+export const W = 960;
+export const H = 540;
+export const GROUND_Y = 452;
+export const GRAVITY = 2300;
+export const STEP = 1 / 60;
+export const BODY_HALF = 24;
+export const STAND_H = 150;
+export const CROUCH_H = 96;
+export const MIN_X = 50;
+export const MAX_X = 910;
+export const ROUNDS_TO_WIN = 2;

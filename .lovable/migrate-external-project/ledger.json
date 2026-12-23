@@ -1,0 +1,93 @@
+[
+  {
+    "capability": "code",
+    "source": "code archive (Lovable TanStack Start export, same template revision and dependencies)",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "assets",
+    "source": "9 CDN asset pointers owned by source project (sprites, HUD portraits, arena backgrounds)",
+    "outcome": "re-upload bytes as this project's CDN assets",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "schema",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "records",
+    "source": "none detected (no database, no browser storage)",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "auth identities",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "authorization",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "external providers",
+    "source": "Google Fonts stylesheet (Barlow, Cinzel) only",
+    "outcome": "preserve",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "public endpoints, callbacks, webhooks",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "schedules",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "secrets",
+    "source": "no environment variables referenced",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "cutover",
+    "source": "no external callers",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "verification",
+    "source": "build, tests, browser",
+    "outcome": "verify",
+    "status": "verified",
+    "next_action": null
+  }
+]

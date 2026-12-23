@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game architecture
+
+- `src/engine/` holds the game loop, physics, combat, AI, input and Canvas drawing; it never imports React. Why: the engine must be portable to other platforms without a rewrite.
+- `src/components/game/` holds React UI state only (menus, selection, HUD, end of match) and receives engine state through `engine/hudStore.ts`. Why: keeps 60 FPS simulation out of React renders.
+- All fighter stats and behaviours live in `src/config/fighters.ts`; arenas, CPU difficulty and key/pad mappings live in their own files under `src/config/`. Why: balancing and new characters must not touch the engine.
+- Movement feel (acceleration, braking, air control, fast-fall, input buffers, dash, hitstop) and procedural animation tuning live in `src/config/movement.ts`; `fighters.ts` keeps per-fighter stats only. Why: feel can be tuned without touching stats or the engine.
+- Gamepads are read with `navigator.getGamepads()` every frame inside the engine loop (`engine/input.ts`), never only from events.
+- Match rules that decide outcomes (`engine/rules.ts`) are pure functions covered by `src/test/rules.test.ts`.
+- Sprite and background images are Lovable asset pointers in `src/assets/*.asset.json`; their URLs, anchors and crops live in `src/config/sprites.ts` and `ARENA_IMAGES` in `src/config/arenas.ts`; `engine/assets.ts` loads them and `engine/render.ts` falls back to vector drawing until they load. Why: art can be swapped without touching stats, hitboxes or the loop.
