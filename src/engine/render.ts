@@ -1,9 +1,10 @@
 import { ARENA_IMAGES, type ArenaId } from "@/config/arenas";
-import { ANIM, SLASH } from "@/config/movement";
+import { ANIM, RIG, SLASH } from "@/config/movement";
 import { FIGHTER_SPRITES, SPRITE_HEIGHT, type PoseSprite } from "@/config/sprites";
 import { getImage, preloadImages } from "./assets";
 import { GROUND_Y, H, W } from "./constants";
 import { attackPhase, isAttacking, isCrouching, type AttackPhase } from "./fighter";
+import { deform, fighterPose, type RigPose } from "./rig";
 import type { Fighter, Particle, Projectile } from "./types";
 
 type Ctx = CanvasRenderingContext2D;
@@ -382,103 +383,135 @@ function drawGuardArc(ctx: Ctx, f: Fighter, shY: number) {
   ctx.globalAlpha = 1;
 }
 
-/** Disegna il lottatore con le immagini. Il contesto è già ai piedi, orientato e ruotato. */
+interface Bounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+const boundsCache = new WeakMap<HTMLImageElement, Bounds>();
+
+/** Riquadro che contiene i pixel visibili dell'immagine: la griglia lavora solo lì. */
+function spriteBounds(img: HTMLImageElement): Bounds {
+  const hit = boundsCache.get(img);
+  if (hit) return hit;
+  let b: Bounds = { x0: 0, y0: 0, x1: img.width, y1: img.height };
+  try {
+    const w = 96;
+    const h = Math.max(1, Math.round((img.height / img.width) * w));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    if (g) {
+      g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data;
+      let x0 = w;
+      let y0 = h;
+      let x1 = -1;
+      let y1 = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if ((d[(y * w + x) * 4 + 3] ?? 0) < 8) continue;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+      if (x1 >= x0 && y1 >= y0) {
+        const kx = img.width / w;
+        const ky = img.height / h;
+        b = {
+          x0: Math.max(0, (x0 - 1) * kx),
+          y0: Math.max(0, (y0 - 1) * ky),
+          x1: Math.min(img.width, (x1 + 2) * kx),
+          y1: Math.min(img.height, (y1 + 2) * ky),
+        };
+      }
+    }
+  } catch {
+    // Immagine non leggibile: si usa l'intera superficie.
+  }
+  boundsCache.set(img, b);
+  return b;
+}
+
+const NODES = new Float32Array((RIG.cols + 1) * (RIG.rows + 1) * 2);
+const node = { x: 0, y: 0 };
+
+/**
+ * Disegna il lottatore deformando l'immagine su una griglia secondo la posa dello scheletro.
+ * Il contesto è già ai piedi, orientato e ruotato.
+ */
 function drawSprite(
   ctx: Ctx,
-  f: Fighter,
   pose: PoseSprite,
   img: HTMLImageElement,
+  rig: RigPose,
   white: boolean,
   glow: number,
 ) {
-  const st = f.state;
-  const crouch = isCrouching(f);
+  const cols = RIG.cols;
+  const rows = RIG.rows;
   const k = SPRITE_HEIGHT / pose.bodyH;
-  let sx = 1;
-  let sy = 1;
-  if (crouch) {
-    sx = 1.06;
-    sy = 0.74;
+  const dir = pose.flip ? -1 : 1;
+  const b = spriteBounds(img);
+  const cw = (b.x1 - b.x0) / cols;
+  const ch = (b.y1 - b.y0) / rows;
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= cols; i++) {
+      deform(rig, (b.x0 + i * cw - pose.anchorX) * k * dir, (pose.feetY - b.y0 - j * ch) * k, node);
+      const n = (j * (cols + 1) + i) * 2;
+      NODES[n] = node.x;
+      NODES[n + 1] = -node.y;
+    }
   }
+  const base = ctx.getTransform();
+  const pass = (overlap: number) => {
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const tl = (j * (cols + 1) + i) * 2;
+        const bl = tl + (cols + 1) * 2;
+        const x = NODES[tl] ?? 0;
+        const y = NODES[tl + 1] ?? 0;
+        const ax = (NODES[tl + 2] ?? 0) - x;
+        const ay = (NODES[tl + 3] ?? 0) - y;
+        const bx = (NODES[bl] ?? 0) - x;
+        const by = (NODES[bl + 1] ?? 0) - y;
+        ctx.setTransform(
+          base.a * ax + base.c * ay,
+          base.b * ax + base.d * ay,
+          base.a * bx + base.c * by,
+          base.b * bx + base.d * by,
+          base.a * x + base.c * y + base.e,
+          base.b * x + base.d * y + base.f,
+        );
+        // Le celle si sovrappongono appena, così non restano fessure tra una e l'altra.
+        const ow = i < cols - 1 ? overlap : 0;
+        const oh = j < rows - 1 ? overlap : 0;
+        ctx.drawImage(
+          img,
+          b.x0 + i * cw,
+          b.y0 + j * ch,
+          cw + ow,
+          ch + oh,
+          0,
+          0,
+          1 + ow / cw,
+          1 + oh / ch,
+        );
+      }
+    }
+  };
   ctx.save();
-  if (st === "guard") ctx.rotate(-0.05);
-  ctx.scale(sx * (pose.flip ? -1 : 1), sy);
-  const x = -pose.anchorX * k;
-  const y = -pose.feetY * k;
-  ctx.drawImage(img, x, y, img.width * k, img.height * k);
-  if (white) {
+  pass(2);
+  if (white || glow > 0) {
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.75;
-    ctx.drawImage(img, x, y, img.width * k, img.height * k);
-  } else if (glow > 0) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = glow;
-    ctx.drawImage(img, x, y, img.width * k, img.height * k);
+    ctx.globalAlpha = white ? 0.75 : glow;
+    pass(0.5);
   }
   ctx.restore();
-}
-
-interface MotionPose {
-  dx: number;
-  lift: number;
-  rot: number;
-  sx: number;
-  sy: number;
-  glow: number;
-}
-
-/** Animazione procedurale: solo aspetto, non tocca posizione, hitbox o tempi. */
-function motionPose(f: Fighter, atk: { phase: AttackPhase; k: number } | null): MotionPose {
-  const A = ANIM;
-  const st = f.state;
-  const m: MotionPose = { dx: 0, lift: 0, rot: 0, sx: 1 - f.sq * 0.6, sy: 1 + f.sq, glow: 0 };
-  const jitter = f.hitstop > 0 ? Math.sin(f.hitstop * 900) * A.hitstopJitter : 0;
-  if (st === "hitstun") {
-    // Inclinato nel verso della spinta ricevuta.
-    const way = f.kb * f.facing > 0 ? 1 : -1;
-    m.rot = way * (0.1 + Math.min(0.2, Math.abs(f.kb) / 1800));
-    m.dx = jitter;
-  } else if (atk) {
-    if (atk.phase === "startup") {
-      const e = Math.sin((atk.k * Math.PI) / 2);
-      m.dx = -A.telegraphPull * e;
-      m.rot = -A.telegraphTilt * e;
-      m.sx *= 1 - 0.05 * e;
-      m.sy *= 1 + 0.04 * e;
-      m.glow = A.telegraphGlow * Math.sin(atk.k * Math.PI);
-    } else if (atk.phase === "active") {
-      m.dx = A.strikeLunge * (1 - atk.k * 0.4);
-      m.rot = 0.07;
-      m.sx *= 1.05;
-      m.sy *= 0.97;
-    } else {
-      const e = 1 - atk.k;
-      m.dx = A.strikeLunge * 0.6 * e;
-      m.rot = 0.07 * e;
-    }
-    m.dx += jitter * 0.5;
-    m.rot += f.lean;
-  } else if (f.dashT > 0) {
-    m.rot = f.lean;
-    m.sx *= 1.12;
-    m.sy *= 0.9;
-  } else if (f.y > 0) {
-    const v = Math.min(f.fastFall ? A.diveStretch : 0.09, Math.abs(f.vy) / 2600);
-    m.rot = f.lean;
-    m.sx *= 1 - v * 0.6;
-    m.sy *= 1 + v;
-  } else if (st === "walk") {
-    m.lift = Math.abs(Math.sin(f.stride)) * A.walkBob;
-    m.rot = f.lean + Math.sin(f.stride * 2) * 0.012;
-  } else if (st === "idle" || st === "guard") {
-    const b = Math.sin(f.animT * A.breathSpeed);
-    m.sy *= 1 + b * A.breathAmount;
-    m.sx *= 1 - b * A.breathAmount * 0.5;
-    m.rot = f.lean + (st === "idle" ? Math.sin(f.animT * A.breathSpeed * 0.5) * 0.006 : 0);
-  } else {
-    m.rot = f.lean;
-  }
-  return m;
 }
 
 /** Scia dello scatto: sagome semitrasparenti del lottatore, senza immagini aggiuntive. */
@@ -575,7 +608,7 @@ export function drawFighter(ctx: Ctx, f: Fighter, t: number) {
   const col = (c: string) => (white ? "#ffffff" : c);
   const st = f.state;
   const atk = attackPhase(f);
-  const motion = motionPose(f, atk);
+  const motion = fighterPose(f);
 
   drawTrail(ctx, f);
   ctx.save();
@@ -595,8 +628,13 @@ export function drawFighter(ctx: Ctx, f: Fighter, t: number) {
   }
 
   ctx.translate(0, -f.y);
-  // Il cambio di direzione è un giro rapido, non uno scatto secco.
-  ctx.scale(f.facing * Math.max(0.3, f.turn), 1);
+  const sprites = FIGHTER_SPRITES[cfg.id];
+  const striking = isAttacking(f) && atk !== null && atk.phase !== "recovery";
+  const poseImg = getImage(striking ? sprites.attack.src : sprites.idle.src);
+  const idleImg = getImage(sprites.idle.src);
+  const hasSprite = poseImg !== null || idleImg !== null;
+  // Con le immagini il giro di 180° lo fa lo scheletro; il disegno vettoriale si stringe e basta.
+  ctx.scale(f.facing * (hasSprite ? 1 : Math.max(0.3, f.turn)), 1);
 
   if (st === "ko") {
     const k = Math.min(1, f.t / 0.35);
@@ -608,15 +646,12 @@ export function drawFighter(ctx: Ctx, f: Fighter, t: number) {
     ctx.scale(motion.sx, motion.sy);
   }
 
-  const sprites = FIGHTER_SPRITES[cfg.id];
-  const striking = isAttacking(f) && atk !== null && atk.phase !== "recovery";
-  const poseImg = getImage(striking ? sprites.attack.src : sprites.idle.src);
-  const idleImg = getImage(sprites.idle.src);
-  if (poseImg || idleImg) {
+  if (hasSprite) {
     if (st === "special" && atk?.phase === "active" && cfg.specialType === "surge")
       drawSurge(ctx, f);
-    if (poseImg) drawSprite(ctx, f, striking ? sprites.attack : sprites.idle, poseImg, white, motion.glow);
-    else if (idleImg) drawSprite(ctx, f, sprites.idle, idleImg, white, motion.glow);
+    if (poseImg)
+      drawSprite(ctx, striking ? sprites.attack : sprites.idle, poseImg, motion.rig, white, motion.glow);
+    else if (idleImg) drawSprite(ctx, sprites.idle, idleImg, motion.rig, white, motion.glow);
     if (st === "guard") drawGuardArc(ctx, f, -120 + (isCrouching(f) ? 38 : 0));
     ctx.restore();
     drawSlash(ctx, f, atk);

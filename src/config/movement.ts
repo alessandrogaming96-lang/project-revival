@@ -48,7 +48,7 @@ export const MOVEMENT = {
 
 export const ANIM = {
   /** Durata del giro su se stesso quando cambia direzione (s) */
-  turnTime: 0.07,
+  turnTime: 0.16,
   /** Molla dello squash-and-stretch */
   squashStiffness: 520,
   squashDamping: 26,
@@ -99,6 +99,74 @@ export const ANIM = {
   strikeLunge: 10,
   /** Vibrazione durante il fermo immagine (px) */
   hitstopJitter: 3.5,
+  /** Parte alta del corpo che segue in ritardo (molla): spinta per px/s di cambio velocità, limite in px */
+  swayStiffness: 260,
+  swayDamping: 13,
+  swayGain: 0.5,
+  swayMax: 20,
+  /** Secondi per abbassarsi o rialzarsi del tutto, e quanto ci si abbassa in parata (0..1) */
+  duckTime: 0.08,
+  guardDuck: 0.18,
+} as const;
+
+/**
+ * Scheletro procedurale: l'immagine del lottatore viene deformata su una griglia, come un
+ * modello 2D con schiena, gambe e testa mobili. Altezze come frazione dell'altezza in piedi,
+ * spostamenti in px logici. Solo aspetto: non tocca hitbox, tempi o fisica.
+ */
+export const RIG = {
+  /** Celle della griglia di deformazione */
+  cols: 8,
+  rows: 20,
+  /** Altezza dei fianchi e del petto */
+  hip: 0.46,
+  chest: 0.74,
+  /** Oltre questa altezza (armi sopra la testa) la curva della schiena non cresce più */
+  maxH: 1.35,
+  /** Mezza distanza tra i piedi (px) e ampiezza del passo a forbice (px) */
+  legSpan: 26,
+  stride: 13,
+  /** Sollevamento del piede che avanza (px) */
+  stepLift: 9,
+  /** Contro-oscillazione del busto a ogni passo (px alla testa) */
+  walkCounter: 3,
+  /** Px di curva alla testa per radiante di inclinazione, e quota di inclinazione che resta rotazione rigida */
+  leanBend: 95,
+  leanRot: 0.4,
+  /** Quanto la curva della schiena abbassa la testa (px per px di curva) */
+  bendDrop: 0.12,
+  /** Accovacciata: discesa dei fianchi (px), compressione del busto (0..1), ginocchia in fuori e in avanti */
+  crouchDrop: 36,
+  crouchTorso: 0.08,
+  crouchSpread: 0.22,
+  kneeFwd: 7,
+  /** Ginocchia che cedono all'atterraggio (per unità di schiacciamento) */
+  landKnee: 2.6,
+  /** Gambe raccolte in salita e distese in caduta (px ai piedi) */
+  tuck: 20,
+  tuckRise: 0.9,
+  tuckFall: 0.4,
+  /** Respiro (px al petto), molleggio della guardia e dondolio da fermo */
+  breath: 2.2,
+  idleBounce: 0.05,
+  idleBounceSpeed: 5.5,
+  idleSway: 1.6,
+  /** Attacchi: caricamento all'indietro e affondo in avanti (px alla testa), spinta delle spalle (px) */
+  windLight: 12,
+  thrustLight: 16,
+  windHeavy: 22,
+  thrustHeavy: 28,
+  reach: 7,
+  heavyDip: 0.18,
+  /** Colpo subito: curva di base, extra per px/s di spinta e limite dell'extra (px) */
+  hitBend: 16,
+  hitBendPerKb: 0.04,
+  hitBendMax: 22,
+  /** Parata e scatto (px alla testa) */
+  guardBend: 9,
+  dashBend: 18,
+  /** Giro di 180°: quanto la testa anticipa i piedi (0 = tutto insieme) */
+  twist: 0.55,
 } as const;
 
 /** Forma degli archi di fendente, nello spazio del lottatore (x in avanti, y verso il basso dai piedi). */

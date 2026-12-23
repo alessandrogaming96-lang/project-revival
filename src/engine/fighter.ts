@@ -53,6 +53,10 @@ export function createFighter(index: 0 | 1, cfg: FighterConfig): Fighter {
     lean: 0,
     leanV: 0,
     dustT: 0,
+    sway: 0,
+    swayV: 0,
+    pvx: 0,
+    duck: 0,
   };
   resetFighter(f);
   return f;
@@ -84,6 +88,10 @@ export function resetFighter(f: Fighter) {
   f.lean = 0;
   f.leanV = 0;
   f.dustT = 0;
+  f.sway = 0;
+  f.swayV = 0;
+  f.pvx = 0;
+  f.duck = 0;
   blockEdges(f);
 }
 
@@ -392,6 +400,14 @@ export function updateFighter(
 
   f.leanV += (ANIM.leanStiffness * (leanTarget - f.lean) - ANIM.leanDamping * f.leanV) * dt;
   f.lean += f.leanV * dt;
+  // Testa, capelli e mantello seguono in ritardo ogni cambio di velocità (solo aspetto).
+  const v = f.vx + f.kb;
+  f.swayV -= (v - f.pvx) * ANIM.swayGain;
+  f.pvx = v;
+  f.swayV += (-ANIM.swayStiffness * f.sway - ANIM.swayDamping * f.swayV) * dt;
+  f.sway = Math.max(-ANIM.swayMax, Math.min(ANIM.swayMax, f.sway + f.swayV * dt));
+  const duckTarget = isCrouching(f) ? 1 : f.state === "guard" ? ANIM.guardDuck : 0;
+  f.duck = approach(f.duck, duckTarget, dt / ANIM.duckTime);
 
   // Fisica
   f.x += (f.vx + f.kb) * dt;

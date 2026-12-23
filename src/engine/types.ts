@@ -107,6 +107,12 @@ export interface Fighter {
   lean: number;
   leanV: number;
   dustT: number;
+  /** Solo aspetto: parte alta che segue in ritardo (px, nello spazio del mondo) e velocità al passo precedente */
+  sway: number;
+  swayV: number;
+  pvx: number;
+  /** Solo aspetto: quanto il lottatore è abbassato, 0..1 */
+  duck: number;
 }
 
 /** Sagoma lasciata dallo scatto. */
